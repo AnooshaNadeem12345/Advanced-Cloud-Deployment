@@ -1,0 +1,344 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Task Event Schemas",
+  "description": "Event message schemas for real-time task updates via Redis Streams and WebSocket",
+  "definitions": {
+    "TaskCreatedEvent": {
+      "type": "object",
+      "description": "Published when a new task is created",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "task.created"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Unique event identifier"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Event timestamp (UTC)"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "User who created the task"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string",
+              "nullable": true
+            },
+            "due_date": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            },
+            "priority": {
+              "type": "string",
+              "enum": ["high", "medium", "low", "none"],
+              "nullable": true
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "format": "uuid"},
+                  "name": {"type": "string"}
+                }
+              }
+            }
+          },
+          "required": ["task_id", "title"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    },
+
+    "TaskUpdatedEvent": {
+      "type": "object",
+      "description": "Published when a task is updated",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "task.updated"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "description": "New version number"
+            },
+            "changes": {
+              "type": "object",
+              "description": "Fields that changed",
+              "properties": {
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "due_date": {"type": "string", "format": "date-time"},
+                "priority": {"type": "string"},
+                "completed": {"type": "boolean"}
+              }
+            }
+          },
+          "required": ["task_id", "version", "changes"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    },
+
+    "TaskCompletedEvent": {
+      "type": "object",
+      "description": "Published when a task is marked complete",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "task.completed"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": ["task_id", "completed_at"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    },
+
+    "TaskDeletedEvent": {
+      "type": "object",
+      "description": "Published when a task is deleted",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "task.deleted"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": ["task_id"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    },
+
+    "ReminderSentEvent": {
+      "type": "object",
+      "description": "Published when a reminder is delivered",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "reminder.sent"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "reminder_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["in_app", "email", "push"]
+              }
+            },
+            "delivery_status": {
+              "type": "object",
+              "properties": {
+                "in_app": {"type": "boolean"},
+                "email": {"type": "boolean"},
+                "push": {"type": "boolean"}
+              }
+            }
+          },
+          "required": ["reminder_id", "task_id", "channels", "delivery_status"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    },
+
+    "TagAddedEvent": {
+      "type": "object",
+      "description": "Published when a tag is added to a task",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "task.tag_added"
+        },
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "user_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tag_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "tag_name": {
+              "type": "string"
+            }
+          },
+          "required": ["task_id", "tag_id", "tag_name"]
+        }
+      },
+      "required": ["event_type", "event_id", "timestamp", "user_id", "data"]
+    }
+  },
+
+  "oneOf": [
+    {"$ref": "#/definitions/TaskCreatedEvent"},
+    {"$ref": "#/definitions/TaskUpdatedEvent"},
+    {"$ref": "#/definitions/TaskCompletedEvent"},
+    {"$ref": "#/definitions/TaskDeletedEvent"},
+    {"$ref": "#/definitions/ReminderSentEvent"},
+    {"$ref": "#/definitions/TagAddedEvent"}
+  ],
+
+  "examples": [
+    {
+      "event_type": "task.created",
+      "event_id": "550e8400-e29b-41d4-a716-446655440000",
+      "timestamp": "2026-05-01T10:30:00Z",
+      "user_id": "660e8400-e29b-41d4-a716-446655440001",
+      "data": {
+        "task_id": "770e8400-e29b-41d4-a716-446655440002",
+        "title": "Review budget report",
+        "description": "Q2 budget analysis",
+        "due_date": "2026-05-15T15:00:00Z",
+        "priority": "high",
+        "tags": [
+          {"id": "tag-uuid-1", "name": "work"},
+          {"id": "tag-uuid-2", "name": "urgent"}
+        ]
+      }
+    },
+    {
+      "event_type": "task.updated",
+      "event_id": "880e8400-e29b-41d4-a716-446655440003",
+      "timestamp": "2026-05-01T11:00:00Z",
+      "user_id": "660e8400-e29b-41d4-a716-446655440001",
+      "data": {
+        "task_id": "770e8400-e29b-41d4-a716-446655440002",
+        "version": 2,
+        "changes": {
+          "due_date": "2026-05-20T15:00:00Z",
+          "priority": "medium"
+        }
+      }
+    },
+    {
+      "event_type": "reminder.sent",
+      "event_id": "990e8400-e29b-41d4-a716-446655440004",
+      "timestamp": "2026-05-14T15:00:00Z",
+      "user_id": "660e8400-e29b-41d4-a716-446655440001",
+      "data": {
+        "reminder_id": "aa0e8400-e29b-41d4-a716-446655440005",
+        "task_id": "770e8400-e29b-41d4-a716-446655440002",
+        "channels": ["in_app", "email"],
+        "delivery_status": {
+          "in_app": true,
+          "email": true,
+          "push": false
+        }
+      }
+    }
+  ]
+}

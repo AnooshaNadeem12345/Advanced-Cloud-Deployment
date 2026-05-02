@@ -1,0 +1,316 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/**
+ * Global Styles
+ * 
+ * Base styles, custom utilities, and component overrides.
+ * Mobile-first approach with responsive breakpoints.
+ */
+
+@layer base {
+  /* Base HTML element styles */
+  html {
+    @apply scroll-smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply min-h-screen;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  /* Dark body for auth pages (login/signup) */
+  body.dark-bg {
+    @apply bg-gray-950 text-white;
+  }
+
+  /* Focus styles for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-blue-500 ring-offset-2;
+    @apply ring-offset-white;
+  }
+
+  /* Remove default button styles */
+  button {
+    @apply cursor-pointer;
+  }
+
+  /* Input autofill styles */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  textarea:-webkit-autofill:hover,
+  textarea:-webkit-autofill:focus {
+    @apply bg-white text-gray-900;
+    -webkit-text-fill-color: theme('colors.gray.900');
+    transition: background-color 5000s ease-in-out 0s;
+  }
+}
+
+@layer components {
+  /* Form input base styles */
+  .input-base {
+    @apply w-full px-4 py-2.5;
+    @apply bg-white dark:bg-white/5 border border-gray-300 dark:border-white/10 rounded-lg;
+    @apply text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-slate-500;
+    @apply transition-colors duration-200;
+    @apply focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20;
+    @apply disabled:bg-gray-100 dark:disabled:bg-white/10 disabled:cursor-not-allowed;
+    @apply min-h-[44px]; /* Touch target minimum */
+  }
+  
+  /* Button base styles */
+  .btn-base {
+    @apply inline-flex items-center justify-center gap-2;
+    @apply px-4 py-2.5 rounded-lg font-medium;
+    @apply transition-all duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-offset-2;
+    @apply disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply min-h-[44px]; /* Touch target minimum */
+  }
+  
+  /* Primary button */
+  .btn-primary {
+    @apply btn-base;
+    @apply bg-blue-600 text-white;
+    @apply hover:bg-blue-700 active:bg-blue-800;
+    @apply focus:ring-blue-500;
+  }
+
+  /* Secondary button */
+  .btn-secondary {
+    @apply btn-base;
+    @apply bg-white dark:bg-white/5 text-gray-700 dark:text-slate-300 border border-gray-300 dark:border-white/10;
+    @apply hover:bg-gray-50 dark:hover:bg-white/10 active:bg-gray-100 dark:active:bg-white/15;
+    @apply focus:ring-gray-500;
+  }
+  
+  /* Danger button */
+  .btn-danger {
+    @apply btn-base;
+    @apply bg-danger-600 text-white;
+    @apply hover:bg-danger-700 active:bg-danger-800;
+    @apply focus:ring-danger-500;
+  }
+  
+  /* Ghost button */
+  .btn-ghost {
+    @apply btn-base;
+    @apply bg-transparent text-gray-600;
+    @apply hover:bg-gray-100 active:bg-gray-200;
+    @apply focus:ring-gray-500;
+  }
+  
+  /* Card component */
+  .card {
+    @apply bg-white rounded-xl shadow-sm border border-gray-200;
+    @apply p-4 sm:p-6;
+  }
+  
+  /* Modal overlay */
+  .modal-overlay {
+    @apply fixed inset-0 bg-black/50 backdrop-blur-sm;
+    @apply z-50;
+    @apply flex items-center justify-center;
+    @apply p-4;
+  }
+  
+  /* Modal content */
+  .modal-content {
+    @apply bg-white rounded-xl shadow-xl;
+    @apply w-full max-w-md max-h-[90vh] overflow-y-auto;
+    @apply transform transition-all;
+  }
+  
+  /* Loading spinner */
+  .spinner {
+    @apply animate-spin;
+    @apply text-current;
+  }
+  
+  /* Error message */
+  .error-message {
+    @apply text-red-600 dark:text-red-400 text-sm mt-1;
+    @apply flex items-center gap-1.5;
+  }
+  
+  /* Success message */
+  .success-message {
+    @apply text-success-600 text-sm mt-1;
+    @apply flex items-center gap-1.5;
+  }
+  
+  /* Empty state */
+  .empty-state {
+    @apply flex flex-col items-center justify-center;
+    @apply py-12 px-4 text-center;
+    @apply text-gray-500;
+  }
+}
+
+@layer utilities {
+  /* Text truncation utilities */
+  .text-truncate {
+    @apply overflow-hidden text-ellipsis whitespace-nowrap;
+  }
+  
+  /* Safe area padding for mobile */
+  .safe-pb {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  
+  /* Fluid typography */
+  .text-fluid-sm {
+    font-size: clamp(0.875rem, 0.8rem + 0.4vw, 1rem);
+  }
+  
+  .text-fluid-base {
+    font-size: clamp(1rem, 0.9rem + 0.5vw, 1.125rem);
+  }
+  
+  .text-fluid-lg {
+    font-size: clamp(1.125rem, 1rem + 0.6vw, 1.25rem);
+  }
+  
+  .text-fluid-xl {
+    font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.5rem);
+  }
+  
+  /* Animation utilities */
+  .fade-in {
+    animation: fadeIn 0.2s ease-in-out;
+  }
+  
+  .slide-in-right {
+    animation: slideInRight 0.3s ease-out;
+  }
+  
+  .slide-in-left {
+    animation: slideInLeft 0.3s ease-out;
+  }
+}
+
+/* Keyframe animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes float-delayed {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-15px);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    opacity: 0.4;
+    filter: blur(40px);
+  }
+  50% {
+    opacity: 0.8;
+    filter: blur(60px);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes check-bounce {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes task-enter {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

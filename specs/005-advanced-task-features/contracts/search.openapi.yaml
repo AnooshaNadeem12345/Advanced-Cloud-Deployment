@@ -1,0 +1,360 @@
+openapi: 3.0.3
+info:
+  title: Advanced Task Management API - Search and Filters
+  description: API endpoints for searching, filtering, and sorting tasks
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+
+paths:
+  /api/{user_id}/tasks/search:
+    get:
+      summary: Search and filter tasks
+      description: Full-text search with advanced filtering and sorting
+      operationId: searchTasks
+      tags:
+        - Search
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (searches title and description)
+          example: "budget report"
+        - name: priority
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [high, medium, low, none]
+          description: Filter by priority levels
+          example: ["high", "medium"]
+        - name: tags
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+              format: uuid
+          description: Filter by tag IDs (AND logic)
+        - name: completed
+          in: query
+          schema:
+            type: boolean
+          description: Filter by completion status
+        - name: due_date_start
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter tasks with due date after this time
+        - name: due_date_end
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Filter tasks with due date before this time
+        - name: sort_by
+          in: query
+          schema:
+            type: string
+            enum: [due_date, priority, created_at, updated_at, title]
+            default: created_at
+          description: Sort field
+        - name: sort_order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort order
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Maximum number of results
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Pagination offset
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      tasks:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Task'
+                      total:
+                        type: integer
+                        description: Total number of matching tasks
+                      limit:
+                        type: integer
+                      offset:
+                        type: integer
+
+  /api/{user_id}/filters:
+    get:
+      summary: List saved filters
+      description: Retrieves all saved filter configurations for the user
+      operationId: listSavedFilters
+      tags:
+        - Saved Filters
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Saved filters retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedFilter'
+
+    post:
+      summary: Save filter configuration
+      description: Saves current filter settings for quick access
+      operationId: createSavedFilter
+      tags:
+        - Saved Filters
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: "High Priority Work Tasks"
+                filter_criteria:
+                  type: object
+                  description: Filter parameters
+                  example:
+                    priority: ["high"]
+                    tags: ["work"]
+                    completed: false
+                    sort_by: "due_date"
+                    sort_order: "asc"
+                is_default:
+                  type: boolean
+                  description: Set as default view
+                  example: false
+              required:
+                - name
+                - filter_criteria
+      responses:
+        '201':
+          description: Filter saved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/SavedFilter'
+
+  /api/{user_id}/filters/{filter_id}:
+    put:
+      summary: Update saved filter
+      description: Updates name or criteria of a saved filter
+      operationId: updateSavedFilter
+      tags:
+        - Saved Filters
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: filter_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                filter_criteria:
+                  type: object
+                is_default:
+                  type: boolean
+      responses:
+        '200':
+          description: Filter updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/SavedFilter'
+
+    delete:
+      summary: Delete saved filter
+      description: Removes a saved filter configuration
+      operationId: deleteSavedFilter
+      tags:
+        - Saved Filters
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: filter_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Filter deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        completed:
+          type: boolean
+        due_date:
+          type: string
+          format: date-time
+          nullable: true
+        priority:
+          type: string
+          enum: [high, medium, low, none]
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              color:
+                type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SavedFilter:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "High Priority Work Tasks"
+        filter_criteria:
+          type: object
+          description: Stored filter parameters
+        is_default:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time

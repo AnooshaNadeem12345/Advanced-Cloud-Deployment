@@ -1,0 +1,526 @@
+openapi: 3.0.3
+info:
+  title: Advanced Task Management API - Extended Task Endpoints
+  description: API endpoints for managing task due dates, priorities, and recurrence
+  version: 1.0.0
+  contact:
+    name: Task Management API
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.taskmanager.com
+    description: Production server
+
+paths:
+  /api/{user_id}/tasks/{task_id}/due-date:
+    patch:
+      summary: Set or update task due date
+      description: Sets or updates the due date for a task. Automatically recalculates relative reminders.
+      operationId: setTaskDueDate
+      tags:
+        - Tasks - Due Dates
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/TaskId'
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                due_date:
+                  type: string
+                  format: date-time
+                  nullable: true
+                  description: Due date in ISO 8601 format (UTC). Set to null to remove due date.
+                  example: "2026-05-15T15:00:00Z"
+              required:
+                - due_date
+      responses:
+        '200':
+          description: Due date updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/{user_id}/tasks/{task_id}/priority:
+    patch:
+      summary: Set or update task priority
+      description: Sets or updates the priority level for a task
+      operationId: setTaskPriority
+      tags:
+        - Tasks - Priority
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/TaskId'
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                priority:
+                  type: string
+                  enum: [high, medium, low, none]
+                  nullable: true
+                  description: Priority level. Set to null to remove priority.
+                  example: "high"
+              required:
+                - priority
+      responses:
+        '200':
+          description: Priority updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/{user_id}/tasks/{task_id}/tags:
+    post:
+      summary: Add tags to task
+      description: Associates one or more tags with a task
+      operationId: addTaskTags
+      tags:
+        - Tasks - Tags
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/TaskId'
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tag_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  description: Array of tag IDs to add to the task
+                  example: ["550e8400-e29b-41d4-a716-446655440000"]
+              required:
+                - tag_ids
+      responses:
+        '200':
+          description: Tags added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Remove tag from task
+      description: Removes a specific tag association from a task
+      operationId: removeTaskTag
+      tags:
+        - Tasks - Tags
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/TaskId'
+        - name: tag_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: ID of the tag to remove
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Tag removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/{user_id}/tasks/recurring:
+    post:
+      summary: Create recurring task series
+      description: Creates a recurring task with specified pattern. Generates instances up to 90 days in advance.
+      operationId: createRecurringTask
+      tags:
+        - Tasks - Recurring
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Task title
+                  example: "Weekly team meeting"
+                description:
+                  type: string
+                  maxLength: 2000
+                  nullable: true
+                  description: Task description
+                  example: "Discuss project progress and blockers"
+                priority:
+                  type: string
+                  enum: [high, medium, low, none]
+                  nullable: true
+                  description: Priority level for all instances
+                  example: "medium"
+                recurrence:
+                  type: object
+                  properties:
+                    frequency:
+                      type: string
+                      enum: [daily, weekly, monthly, yearly]
+                      description: Base frequency
+                      example: "weekly"
+                    interval:
+                      type: integer
+                      minimum: 1
+                      maximum: 365
+                      description: Interval between occurrences
+                      example: 1
+                    by_weekday:
+                      type: array
+                      items:
+                        type: integer
+                        minimum: 0
+                        maximum: 6
+                      description: Days of week (0=Monday, 6=Sunday) for weekly recurrence
+                      example: [0, 2, 4]
+                    by_monthday:
+                      type: integer
+                      minimum: 1
+                      maximum: 31
+                      nullable: true
+                      description: Day of month for monthly recurrence
+                      example: 15
+                    start_date:
+                      type: string
+                      format: date-time
+                      description: First occurrence date
+                      example: "2026-05-01T09:00:00Z"
+                    end_date:
+                      type: string
+                      format: date-time
+                      nullable: true
+                      description: Last occurrence date (null = infinite)
+                      example: "2026-12-31T23:59:59Z"
+                  required:
+                    - frequency
+                    - start_date
+              required:
+                - title
+                - recurrence
+      responses:
+        '201':
+          description: Recurring task created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: object
+                    properties:
+                      parent_task:
+                        $ref: '#/components/schemas/Task'
+                      pattern:
+                        $ref: '#/components/schemas/RecurringPattern'
+                      instances_generated:
+                        type: integer
+                        description: Number of instances generated
+                        example: 12
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from Better Auth
+
+  parameters:
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Authenticated user's ID (must match JWT token)
+
+    TaskId:
+      name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Task ID
+
+  schemas:
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        user_id:
+          type: string
+          format: uuid
+          example: "660e8400-e29b-41d4-a716-446655440001"
+        title:
+          type: string
+          example: "Review budget report"
+        description:
+          type: string
+          nullable: true
+          example: "Review Q2 budget and prepare summary"
+        completed:
+          type: boolean
+          example: false
+        due_date:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-05-15T15:00:00Z"
+        priority:
+          type: string
+          enum: [high, medium, low, none]
+          nullable: true
+          example: "high"
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+        recurrence_parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Parent task ID if this is a recurring instance
+        version:
+          type: integer
+          description: Version number for optimistic locking
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-05-01T10:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-05-01T10:30:00Z"
+
+    Tag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "work"
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: "#3B82F6"
+
+    RecurringPattern:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        task_id:
+          type: string
+          format: uuid
+        frequency:
+          type: string
+          enum: [daily, weekly, monthly, yearly]
+        interval:
+          type: integer
+        by_weekday:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        by_monthday:
+          type: integer
+          nullable: true
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        rrule_string:
+          type: string
+          description: RFC 5545 RRULE format
+        created_at:
+          type: string
+          format: date-time
+
+    TaskResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Task'
+        error:
+          type: object
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+          example: "VALIDATION_ERROR"
+        message:
+          type: string
+          example: "Invalid due date format"
+        details:
+          type: object
+          nullable: true
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid input
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              data:
+                type: object
+                nullable: true
+              error:
+                $ref: '#/components/schemas/Error'
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid JWT token
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: "UNAUTHORIZED"
+                  message:
+                    type: string
+                    example: "Invalid or missing authentication token"
+
+    Forbidden:
+      description: Forbidden - user ID mismatch or insufficient permissions
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: "FORBIDDEN"
+                  message:
+                    type: string
+                    example: "User ID in token does not match URL parameter"
+
+    NotFound:
+      description: Not found - task does not exist or does not belong to user
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+                example: false
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    example: "NOT_FOUND"
+                  message:
+                    type: string
+                    example: "Task not found"

@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  # Redis - Required for event streaming and WebSocket
+  redis:
+    image: redis:7-alpine
+    container_name: taskmanager-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - taskmanager-network
+
+  # Backend - FastAPI application
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: taskmanager-backend
+    ports:
+      - "8000:8000"
+    environment:
+      # Database - Use Neon (from .env) or local PostgreSQL
+      DATABASE_URL: ${DATABASE_URL}
+
+      # Better Auth
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+
+      # Environment
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: ${DEBUG:-true}
+
+      # Frontend URL (for CORS)
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+      # Advanced Features (Spec 005)
+      REDIS_URL: redis://redis:6379/0
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SENDGRID_FROM_EMAIL: ${SENDGRID_FROM_EMAIL:-noreply@taskmanager.com}
+      FCM_SERVER_KEY: ${FCM_SERVER_KEY:-}
+      ENABLE_BACKGROUND_JOBS: ${ENABLE_BACKGROUND_JOBS:-true}
+      ENABLE_REALTIME_EVENTS: ${ENABLE_REALTIME_EVENTS:-true}
+
+      # OpenRouter / AI
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-3.5-sonnet}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-http://localhost:8000}
+    volumes:
+      # Mount source code for hot reload in development
+      - ./backend/src:/app/src:ro
+      - ./backend/alembic:/app/alembic:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "
+        echo 'Waiting for dependencies...' &&
+        sleep 5 &&
+        echo 'Running database migrations...' &&
+        alembic upgrade head &&
+        echo 'Starting FastAPI server...' &&
+        uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+      "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - taskmanager-network
+
+volumes:
+  redis_data:
+    driver: local
+
+networks:
+  taskmanager-network:
+    driver: bridge

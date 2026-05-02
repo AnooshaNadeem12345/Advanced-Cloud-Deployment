@@ -1,0 +1,47 @@
+1. Get the application URLs by running these commands:
+
+{{- if .Values.ingress.enabled }}
+  Ingress URLs:
+  {{- range $host := .Values.ingress.hosts }}
+    http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}
+    {{- range .paths }}
+      {{- range .paths }}
+      Path: {{ .path }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+{{- else }}
+  For Minikube/Local Deployment:
+  
+  Frontend (NodePort):
+    export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "todo-chatbot.fullname" . }}-frontend)
+    export NODE_IP=$(minikube ip)
+    echo "Frontend URL: http://$NODE_IP:$NODE_PORT"
+    echo "Direct URL: http://localhost:{{ .Values.frontend.service.nodePort }}"
+  
+  Backend API (ClusterIP - use port-forward):
+    export BACKEND_POD=$(kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/component=backend" -o jsonpath="{.items[0].metadata.name}")
+    kubectl --namespace {{ .Release.Namespace }} port-forward $BACKEND_POD 8000:{{ .Values.backend.service.port }}
+    echo "Backend API: http://localhost:8000"
+    echo "API Docs: http://localhost:8000/docs"
+{{- end }}
+
+2. Check deployment status:
+  kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/instance={{ .Release.Name }}"
+  kubectl get services --namespace {{ .Release.Namespace }}
+
+3. View logs:
+  Backend: kubectl logs --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/component=backend" -f
+  Frontend: kubectl logs --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/component=frontend" -f
+
+4. Important Notes:
+  - Make sure Docker images (todo-backend:latest, todo-frontend:latest) are loaded into Minikube:
+    minikube image load todo-backend:latest
+    minikube image load todo-frontend:latest
+  
+  - Update backend/.env with your actual DATABASE_URL before deploying
+  - The backend requires a valid Neon PostgreSQL database connection
+
+5. Health Checks:
+  Backend: http://localhost:8000/health
+  Frontend: http://localhost:{{ .Values.frontend.service.nodePort }}

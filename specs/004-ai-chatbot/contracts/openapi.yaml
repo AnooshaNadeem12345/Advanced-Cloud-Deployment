@@ -1,0 +1,279 @@
+openapi: 3.1.0
+info:
+  title: AI Chatbot Layer API
+  description: Stateless chat endpoint for conversational task management via AI agent and MCP tools.
+  version: 1.0.0
+  contact:
+    name: Hack II Team
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+
+paths:
+  /api/{user_id}/chat:
+    post:
+      operationId: chat
+      summary: Send a message to the AI task assistant
+      description: |
+        Stateless chat endpoint. Accepts a user message and an optional conversation_id.
+        Fetches conversation history from DB, runs the AI agent with MCP tools,
+        persists the response, and returns the result.
+
+        Request cycle:
+        1. Validate JWT and user_id match
+        2. Create new conversation if no conversation_id provided
+        3. Fetch full message history from DB
+        4. Store user message to DB
+        5. Run agent with MCP tools
+        6. Store assistant response to DB
+        7. Return conversation_id, response, and tool_calls
+      tags:
+        - chat
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Authenticated user's ID (must match JWT token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              new_conversation:
+                summary: Start a new conversation
+                value:
+                  message: "Add a task to review the Q2 budget report"
+              existing_conversation:
+                summary: Continue an existing conversation
+                value:
+                  conversation_id: "550e8400-e29b-41d4-a716-446655440000"
+                  message: "Show my pending tasks"
+      responses:
+        '200':
+          description: Message processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                task_created:
+                  summary: Task created via MCP tool
+                  value:
+                    success: true
+                    data:
+                      conversation_id: "550e8400-e29b-41d4-a716-446655440000"
+                      response: "I've created the task 'Review the Q2 budget report' for you."
+                      tool_calls:
+                        - tool: add_task
+                          args:
+                            title: "Review the Q2 budget report"
+                    error: null
+                    timestamp: "2026-04-07T12:00:00Z"
+                tasks_listed:
+                  summary: Tasks listed via MCP tool
+                  value:
+                    success: true
+                    data:
+                      conversation_id: "550e8400-e29b-41d4-a716-446655440000"
+                      response: "You have 3 pending tasks: ..."
+                      tool_calls:
+                        - tool: list_tasks
+                          args:
+                            status: "pending"
+                    error: null
+                    timestamp: "2026-04-07T12:01:00Z"
+        '400':
+          description: Bad request — invalid message format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatErrorResponse'
+              example:
+                success: false
+                data: null
+                error:
+                  code: VALIDATION_ERROR
+                  message: "Message cannot be empty or whitespace only"
+                  details: null
+                timestamp: "2026-04-07T12:00:00Z"
+        '401':
+          description: Unauthorized — missing or invalid JWT token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatErrorResponse'
+              example:
+                success: false
+                data: null
+                error:
+                  code: UNAUTHORIZED
+                  message: "Missing authentication token"
+                  details: null
+                timestamp: "2026-04-07T12:00:00Z"
+        '403':
+          description: Forbidden — user_id in token does not match URL parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatErrorResponse'
+              example:
+                success: false
+                data: null
+                error:
+                  code: FORBIDDEN
+                  message: "Access denied: Cannot access resources belonging to another user"
+                  details: null
+                timestamp: "2026-04-07T12:00:00Z"
+        '404':
+          description: Not found — conversation_id does not exist
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatErrorResponse'
+              example:
+                success: false
+                data: null
+                error:
+                  code: NOT_FOUND
+                  message: "Conversation not found: 550e8400-e29b-41d4-a716-446655440000"
+                  details: null
+                timestamp: "2026-04-07T12:00:00Z"
+        '500':
+          description: Internal error — AI agent or MCP server failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatErrorResponse'
+              example:
+                success: false
+                data: null
+                error:
+                  code: INTERNAL_ERROR
+                  message: "An unexpected error occurred while processing your request"
+                  details: null
+                timestamp: "2026-04-07T12:00:00Z"
+
+components:
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Existing conversation UUID. If null or omitted, a new conversation is created.
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: User's natural-language message to the assistant.
+
+    ChatResponseData:
+      type: object
+      required:
+        - conversation_id
+        - response
+        - tool_calls
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+          description: The conversation ID (new or existing).
+        response:
+          type: string
+          description: The assistant's natural-language response.
+        tool_calls:
+          type: array
+          description: List of MCP tools invoked by the agent.
+          items:
+            type: object
+            required:
+              - tool
+              - args
+            properties:
+              tool:
+                type: string
+                enum:
+                  - add_task
+                  - list_tasks
+                  - complete_task
+                  - delete_task
+                  - update_task
+                description: Name of the MCP tool invoked.
+              args:
+                type: object
+                description: Arguments passed to the tool.
+                additionalProperties: true
+
+    ChatResponse:
+      type: object
+      required:
+        - success
+        - data
+        - error
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          default: true
+        data:
+          $ref: '#/components/schemas/ChatResponseData'
+        error:
+          type: 'null'
+        timestamp:
+          type: string
+          format: date-time
+
+    ChatErrorResponse:
+      type: object
+      required:
+        - success
+        - data
+        - error
+        - timestamp
+      properties:
+        success:
+          type: boolean
+          default: false
+        data:
+          type: 'null'
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHORIZED
+                - FORBIDDEN
+                - NOT_FOUND
+                - INTERNAL_ERROR
+            message:
+              type: string
+            details:
+              type: 'null'
+        timestamp:
+          type: string
+          format: date-time
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from Better Auth (reuse Spec 2 auth)
